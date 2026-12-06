@@ -24,7 +24,6 @@ from .const import (
     ATTR_LIGHTNING_DATA,
     ATTR_MAC,
     ATTR_PASSKEY,
-    ATTR_SENSOR_UPDATE_IN_PROGRESS,
     ATTR_STATIONTYPE,
     CONF_MAC,
     CONF_NAME,
@@ -135,7 +134,6 @@ class AmbientStation:
         self.station.setdefault(ATTR_LAST_DATA, {})
         self.station.setdefault(ATTR_KNOWN_SENSORS, [])
         self.station.setdefault(ATTR_LIGHTNING_DATA, {})
-        self.station[ATTR_SENSOR_UPDATE_IN_PROGRESS] = False
         self.station[ATTR_STATIONTYPE] = ""
         self._old_storage_key = f"{STORAGE_KEY}_{self.station[ATTR_MAC]}"
         self._storage_key = f"{STORAGE_KEY}_{self.station[ATTR_MAC].replace(':', '')}"
@@ -200,10 +198,7 @@ class AmbientStation:
             for key, value in data.items()
             if key in (SUPPORTED_SENSOR_TYPES + SUPPORTED_BINARY_SENSOR_TYPES)
         }
-        if (
-            extracted_data == self.station[ATTR_LAST_DATA]
-            and not self.station[ATTR_SENSOR_UPDATE_IN_PROGRESS]
-        ):
+        if extracted_data == self.station[ATTR_LAST_DATA]:
             _LOGGER.info("Data received is the same as last received, not updating")
             return
         self.station[ATTR_LAST_DATA] = extracted_data
