@@ -4,7 +4,24 @@ set -e
 
 cd "$(dirname "$0")/.."
 
+if ! [ -x "$(command -v uv)" ]; then
+  python3 -m pip install uv
+fi
+
+sudo mkdir -p ${UV_PROJECT_ENVIRONMENT-.venv} $UV_CACHE_DIR
+sudo chown -R $(id -u):$(id -g) ${UV_PROJECT_ENVIRONMENT-.venv} $UV_CACHE_DIR
+
+if [ ! -f "${UV_PROJECT_ENVIRONMENT-.venv}/bin/activate" ]; then
+  uv venv ${UV_PROJECT_ENVIRONMENT-.venv}
+fi
+
+if [ ! -n "$VIRTUAL_ENV" ]; then
+  source ${UV_PROJECT_ENVIRONMENT-.venv}/bin/activate
+fi
+
 # Install common requirements (pip) first so any pip upgrade completes
 # before the rest of the dependencies are installed.
-python3 -m pip install --requirement requirements_common.txt
-python3 -m pip install --requirement requirements_dev.txt
+uv pip install --requirement requirements_common.txt
+uv pip install --requirement requirements_dev.txt
+
+sudo chown -R $(id -u):$(id -g) .ruff_cache

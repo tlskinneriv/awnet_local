@@ -20,6 +20,10 @@ logger:
 " >> config/configuration.yaml
 fi
 
+if [ ! -n "$VIRTUAL_ENV" ]; then
+  source ${UV_PROJECT_ENVIRONMENT-.venv}/bin/activate
+fi
+
 # Set the path to custom_components
 ## This let's us have the structure we want <root>/custom_components/integration_blueprint
 ## while at the same time have Home Assistant configuration inside <root>/config
