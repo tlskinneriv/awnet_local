@@ -144,7 +144,8 @@ class AmbientSensorCalculations:
                     ]
                 )
             _LOGGER.warning(
-                "Calculation for %s received at least one None value, returning None: args=%s",
+                "Calculation for %s received at least one None value, returning None: "
+                "args=%s",
                 entity_key,
                 args,
             )
