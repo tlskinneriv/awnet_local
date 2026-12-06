@@ -18,6 +18,9 @@ ignore = [
     "D401"
 ]
 
+[lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "SLF001"]
+
 [lint.flake8-pytest-style]
 fixture-parentheses = false
 

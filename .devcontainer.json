@@ -62,6 +62,7 @@
     // the host machine's workspace.
     // See https://github.com/astral-sh/uv-docker-example/blob/main/run.sh#L11
     "source=${devcontainerId}-uv-data,target=/opt/uv-data,type=volume",
+    "source=${devcontainerId}-ruff-data,target=${containerWorkspaceFolder}/.ruff_cache,type=volume",
     "source=${devcontainerId}-pytest-data,target=${containerWorkspaceFolder}/.pytest_cache,type=volume"
   ],
   "remoteEnv": {
