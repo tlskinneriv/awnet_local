@@ -1,4 +1,5 @@
-"""Constants: Sensors
+"""
+Constants: Sensors.
 
 Contains definitions for all of the sensor types that the integration supports
 """
@@ -8,15 +9,14 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-
 from homeassistant.const import (
     CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
     CONCENTRATION_PARTS_PER_MILLION,
     DEGREE,
     LIGHT_LUX,
     PERCENTAGE,
-    UnitOfLength,
     UnitOfIrradiance,
+    UnitOfLength,
     UnitOfPrecipitationDepth,
     UnitOfPressure,
     UnitOfSpeed,
@@ -24,7 +24,6 @@ from homeassistant.const import (
     UnitOfTime,
     UnitOfVolumetricFlux,
 )
-
 from homeassistant.helpers.entity import EntityCategory
 
 # Sensor Types
@@ -290,10 +289,12 @@ CALCULATED_SENSOR_TYPES = {
     TYPE_WINDGUSTDIR_CARD: [TYPE_WINDGUSTDIR],
 }
 
-# Each sensor listed here is converted server-side from the native unit to the unit that HA supports
+# Each sensor listed here is converted server-side from the native unit to the unit that
+# HA supports
 CONVERTED_SENSOR_TYPES = [TYPE_LIGHTNING_TIME, TYPE_DATEUTC]
 
-# Each sensor listed here should be restored on a restart of HA since it is a timestamp type sensor
+# Each sensor listed here should be restored on a restart of HA since it is a timestamp
+# type sensor
 RESTORE_SENSOR_TYPES = [TYPE_LIGHTNING_TIME, TYPE_LASTRAIN]
 
 SENSOR_DESCRIPTIONS = (

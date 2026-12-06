@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 from homeassistant.components.weather import (
-    WeatherEntity,
-    WeatherEntityDescription,
     ATTR_CONDITION_CLEAR_NIGHT,
     ATTR_CONDITION_CLOUDY,
     ATTR_CONDITION_LIGHTNING,
@@ -18,41 +17,41 @@ from homeassistant.components.weather import (
     ATTR_CONDITION_SUNNY,
     ATTR_CONDITION_WINDY,
     ATTR_CONDITION_WINDY_VARIANT,
+    WeatherEntity,
+    WeatherEntityDescription,
 )
-
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
-
 from homeassistant.const import (
     UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
 )
+from homeassistant.core import HomeAssistant, callback
 
 from . import AmbientWeatherEntity
 from .const import (
     ATTR_LAST_DATA,
     DOMAIN,
 )
-
 from .const_sensor import (
     CALCULATED_SENSOR_TYPES,
     TYPE_BAROMRELIN,
+    TYPE_DATEUTC,
     TYPE_DEWPOINT,
     TYPE_FEELSLIKE,
+    TYPE_HOURLYRAININ,
     TYPE_HUMIDITY,
+    TYPE_LIGHTNING_TIME,
+    TYPE_SOLARRADIATION,
     TYPE_TEMPF,
     TYPE_WINDDIR,
     TYPE_WINDGUSTMPH,
     TYPE_WINDSPEEDMPH,
-    TYPE_HOURLYRAININ,
-    TYPE_SOLARRADIATION,
-    TYPE_LIGHTNING_TIME,
-    TYPE_DATEUTC,
 )
-
 from .helpers_calc import AmbientSensorCalculations, AmbientSensorConversions
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,6 +93,7 @@ class AmbientWeatherWeather(AmbientWeatherEntity, WeatherEntity):
     """Define an Ambient Weather weather entity."""
 
     async def async_added_to_hass(self) -> None:
+        """Set up Ambient PWS weather based on a config entry."""
         await super().async_added_to_hass()
         self._attr_available = True
 
@@ -112,8 +112,12 @@ class AmbientWeatherWeather(AmbientWeatherEntity, WeatherEntity):
         attr_type: type,
         key: str,
     ) -> None:
-        """From a set of mapping to attributes, set the appropriate attribute on the entity based on
-        the sensor key"""
+        """
+        Set weather entity attributes.
+
+        From a set of mapping to attributes, set the appropriate attribute on the entity
+        based on the sensor key
+        """
         station_data = self._ambient.station[ATTR_LAST_DATA]
         if key in CALCULATED_SENSOR_TYPES:
             if all(
@@ -139,9 +143,10 @@ class AmbientWeatherWeather(AmbientWeatherEntity, WeatherEntity):
 
         # current condition
 
-        # we can loosely predict the following conditions with the basic sensor data that we get
-        # from the weather station: clear-night, cloudy, lightning & lightning-rainy (if lightning
-        # sensor exists), partlycloudy, pouring, rainy, sunny, windy, windy-variant
+        # we can loosely predict the following conditions with the basic sensor data
+        # that we get from the weather station: clear-night, cloudy, lightning &
+        # lightning-rainy (if lightning sensor exists), partlycloudy, pouring, rainy,
+        # sunny, windy, windy-variant
 
         # get the data we'll use to determine the condition
         station_data = self._ambient.station[ATTR_LAST_DATA]

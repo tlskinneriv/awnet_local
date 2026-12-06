@@ -1,10 +1,12 @@
-"""Constants: Binary Sensors
+"""
+Constants: Binary Sensors.
 
-Contains definitions for all of the binary sensor types that the integration supports
+Contains definitions for all of the binary sensor types that the integration supports.
 """
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.helpers.entity import EntityCategory
+
 from .helpers import AmbientBinarySensorDescription
 
 # Binary Sensor Types

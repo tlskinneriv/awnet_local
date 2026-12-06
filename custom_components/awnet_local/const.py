@@ -1,7 +1,9 @@
-"""Constants
+"""
+Constants.
 
-Covers constant values used in the integration that have not already been defined elsewhere and are
-not definitions of sensors. Usually strings we don't want to accidentally mistype.
+Covers constant values used in the integration that have not already been defined
+elsewhere and are not definitions of sensors. Usually strings we don't want to
+accidentally mistype.
 """
 
 # domain
@@ -21,7 +23,7 @@ ATTR_STATIONTYPE = "stationtype"
 ATTR_LIGHTNING_DATA = "lightning_data"
 
 # Regular Expressions
-MAC_REGEX = r"^(?:[A-Fa-f0-9]{2}[-:]?){5}[A-Fa-f0-9]{2}$|^(?:[A-Fa-f0-9]{4}\.){2}[A-Fa-f0-9]{4}$"
+MAC_REGEX = r"^(?:[A-Fa-f0-9]{2}[-:]?){5}[A-Fa-f0-9]{2}$|^(?:[A-Fa-f0-9]{4}\.){2}[A-Fa-f0-9]{4}$"  # noqa: E501
 
 # Configuration error keys
 CONF_MAC_REGEX_ERROR = "station_mac_regex_error"
