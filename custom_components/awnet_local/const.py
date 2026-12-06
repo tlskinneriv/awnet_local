@@ -26,3 +26,10 @@ MAC_REGEX = r"^(?:[A-Fa-f0-9]{2}[-:]?){5}[A-Fa-f0-9]{2}$|^(?:[A-Fa-f0-9]{4}\.){2
 
 # Configuration error keys
 CONF_MAC_REGEX_ERROR = "station_mac_regex_error"
+
+# Heat index minimum temperature threshold
+HEAT_INDEX_MIN_TEMP_F = 68.0
+
+# Wind Chill maximum temperature threshold and minimum wind speed threshold
+WIND_CHILL_MAX_TEMP_F = 50.0
+WIND_CHILL_MIN_WIND_SPEED_MPH = 3.0

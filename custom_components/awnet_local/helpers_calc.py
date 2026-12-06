@@ -1,140 +1,208 @@
-"""Helper Calculations
+"""
+Helper Calculations.
 
-These classes provide the calculation methods for the calculated sensors in this integration. All of
-the calculated sensors call the "calculate" method, which then determines which calculation to
-perform based on the sensor type.
+These classes provide the calculation methods for the calculated sensors in this
+integration. All of the calculated sensors call the "calculate" method, which then
+determines which calculation to perform based on the sensor type.
 """
 
-from datetime import datetime, timezone, timedelta
-import logging, math
+import logging
+import math
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
-from .const import ATTR_LAST_DATA, ATTR_LIGHTNING_DATA
-
+from .const import (
+    ATTR_LAST_DATA,
+    ATTR_LIGHTNING_DATA,
+    HEAT_INDEX_MIN_TEMP_F,
+    WIND_CHILL_MAX_TEMP_F,
+    WIND_CHILL_MIN_WIND_SPEED_MPH,
+)
 from .const_sensor import (
+    TYPE_DATEUTC,
+    TYPE_DEWPOINT,
+    TYPE_DEWPOINT_IN,
     TYPE_FEELSLIKE,
+    TYPE_FEELSLIKE_IN,
     TYPE_HOURLYRAININ,
+    TYPE_HUMIDITY,
+    TYPE_HUMIDITYIN,
     TYPE_LASTRAIN,
+    TYPE_LIGHTNING_PER_DAY,
+    TYPE_LIGHTNING_PER_HOUR,
+    TYPE_LIGHTNING_TIME,
     TYPE_SOLARRADIATION,
     TYPE_SOLARRADIATION_LX,
     TYPE_TEMPF,
-    TYPE_WINDSPEEDMPH,
-    TYPE_HUMIDITY,
-    TYPE_DEWPOINT,
-    TYPE_LIGHTNING_TIME,
-    TYPE_FEELSLIKE_IN,
-    TYPE_DEWPOINT_IN,
     TYPE_TEMPINF,
-    TYPE_HUMIDITYIN,
-    TYPE_LIGHTNING_PER_HOUR,
-    TYPE_LIGHTNING_PER_DAY,
-    TYPE_DATEUTC,
     TYPE_WINDDIR,
     TYPE_WINDDIR_CARD,
     TYPE_WINDGUSTDIR,
     TYPE_WINDGUSTDIR_CARD,
+    TYPE_WINDSPEEDMPH,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class AmbientSensorCalculations:
-    """Class full of static methods for calculating sensor values with data provided from the
-    Ambient Weather stations
+    """
+    Helper calculation class.
+
+    Class full of static methods for calculating sensor values with data provided from
+    the Ambient Weather stations.
     """
 
     @staticmethod
-    def calculate(entity_key: str, station_data: dict[str, object]) -> object:
-        """Calls the correct calculation function and returns the data for it
+    def calculate(
+        entity_key: str, station_data: dict[str, dict[str, Any]]
+    ) -> str | float | int | None:
+        """
+        Calls the correct calculation function and returns the data for it.
 
         Args:
             entity_key (str): key for the entity to find in the station data
-            station_values (dict): station data to lookup values in
+            station_data (dict): station data to lookup values in
 
         Returns:
-            any: calculated value for the field
+            str | float | int | None: calculated value for the field
+
         """
         station_values = station_data[ATTR_LAST_DATA]
 
-        if entity_key == TYPE_SOLARRADIATION_LX:
-            return AmbientSensorCalculations.solar_rad_wm2_to_lux(
-                float(station_values[TYPE_SOLARRADIATION])
+        args_dict = {
+            TYPE_SOLARRADIATION_LX: {
+                "func": AmbientSensorCalculations.solar_rad_wm2_to_lux,
+                "args": [station_values.get(TYPE_SOLARRADIATION)],
+            },
+            TYPE_LASTRAIN: {
+                "func": AmbientSensorCalculations.last_rain,
+                "args": [
+                    station_values.get(TYPE_DATEUTC),
+                    station_values.get(TYPE_HOURLYRAININ),
+                ],
+            },
+            TYPE_FEELSLIKE: {
+                "func": AmbientSensorCalculations.feels_like,
+                "args": [
+                    station_values.get(TYPE_TEMPF),
+                    station_values.get(TYPE_WINDSPEEDMPH),
+                    station_values.get(TYPE_HUMIDITY),
+                ],
+            },
+            TYPE_DEWPOINT: {
+                "func": AmbientSensorCalculations.dew_point,
+                "args": [
+                    station_values.get(TYPE_TEMPF),
+                    station_values.get(TYPE_HUMIDITY),
+                ],
+            },
+            TYPE_FEELSLIKE_IN: {
+                "func": AmbientSensorCalculations.heat_index,
+                "args": [
+                    station_values.get(TYPE_TEMPINF),
+                    station_values.get(TYPE_HUMIDITYIN),
+                ],
+            },
+            TYPE_DEWPOINT_IN: {
+                "func": AmbientSensorCalculations.dew_point,
+                "args": [
+                    station_values.get(TYPE_TEMPINF),
+                    station_values.get(TYPE_HUMIDITYIN),
+                ],
+            },
+            TYPE_LIGHTNING_PER_HOUR: {
+                "func": AmbientSensorCalculations.lightning_hour,
+                "args": [
+                    station_values.get(TYPE_DATEUTC),
+                    station_values.get(TYPE_LIGHTNING_PER_DAY),
+                    station_data.get(ATTR_LIGHTNING_DATA),
+                ],
+            },
+            TYPE_WINDDIR_CARD: {
+                "func": AmbientSensorCalculations.degree_to_cardinal,
+                "args": [station_values.get(TYPE_WINDDIR)],
+            },
+            TYPE_WINDGUSTDIR_CARD: {
+                "func": AmbientSensorCalculations.degree_to_cardinal,
+                "args": [station_values.get(TYPE_WINDGUSTDIR)],
+            },
+        }
+
+        args_entry = args_dict.get(entity_key)
+        if args_entry:
+            func = args_entry["func"]
+            args = args_entry["args"]
+            if all(arg is not None for arg in args):
+                return func(
+                    *[
+                        float(arg)
+                        if isinstance(arg, (int, float, str))
+                        and str(arg).replace(".", "", 1).isdigit()
+                        else arg
+                        for arg in args
+                    ]
+                )
+            _LOGGER.warning(
+                "Calculation for %s received at least one None value, returning None: args=%s",
+                entity_key,
+                args,
             )
-        if entity_key == TYPE_LASTRAIN:
-            return AmbientSensorCalculations.last_rain(
-                str(station_values.get(TYPE_DATEUTC)),
-                float(station_values.get(TYPE_HOURLYRAININ)),
-            )
-        if entity_key == TYPE_FEELSLIKE:
-            return AmbientSensorCalculations.feels_like(
-                float(station_values.get(TYPE_TEMPF)),
-                float(station_values.get(TYPE_WINDSPEEDMPH)),
-                float(station_values.get(TYPE_HUMIDITY)),
-            )
-        if entity_key == TYPE_DEWPOINT:
-            return AmbientSensorCalculations.dew_point(
-                float(station_values.get(TYPE_TEMPF)),
-                float(station_values.get(TYPE_HUMIDITY)),
-            )
-        if entity_key == TYPE_FEELSLIKE_IN:
-            return AmbientSensorCalculations.heat_index(
-                float(station_values.get(TYPE_TEMPINF)),
-                float(station_values.get(TYPE_HUMIDITYIN)),
-            )
-        if entity_key == TYPE_DEWPOINT_IN:
-            return AmbientSensorCalculations.dew_point(
-                float(station_values.get(TYPE_TEMPINF)),
-                float(station_values.get(TYPE_HUMIDITYIN)),
-            )
-        if entity_key == TYPE_LIGHTNING_PER_HOUR:
-            return AmbientSensorCalculations.lightning_hour(
-                str(station_values.get(TYPE_DATEUTC)),
-                int(station_values.get(TYPE_LIGHTNING_PER_DAY)),
-                station_data[ATTR_LIGHTNING_DATA],
-            )
-        if entity_key == TYPE_WINDDIR_CARD:
-            return AmbientSensorCalculations.degree_to_cardinal(
-                float(station_values.get(TYPE_WINDDIR))
-            )
-        if entity_key == TYPE_WINDGUSTDIR_CARD:
-            return AmbientSensorCalculations.degree_to_cardinal(
-                float(station_values.get(TYPE_WINDGUSTDIR))
-            )
-        raise NotImplementedError(f"Calculation for {entity_key} is not implemented")
+            return None
+
+        msg = f"Calculation for {entity_key} is not implemented"
+        raise NotImplementedError(msg)
 
     @staticmethod
     def solar_rad_wm2_to_lux(solar_rad_wm2: float) -> float:
-        """Converts solar radiation measured in W/M^2 to lux; reference for this value from
-        https://ambientweather.com/faqs/question/view/id/1452/
+        """
+        Convert solar radiation to lux.
+
+        Converts solar radiation measured in W/M^2 to lux; reference for this value from
+        https://ambientweather.com/faqs/question/view/id/1452/.
 
         Args:
             solar_rad_wm2 (float): Value of solar radiation in W/M^2
 
         Returns:
             float: Value of solar radiation in lux
+
         """
         return float(round(solar_rad_wm2 * 126.7, 0))
 
     @staticmethod
-    def last_rain(lightning_time: str, hourly_rain_in: float) -> any:
-        """Calculates the last rain timestamp from the last time that houlry rain had a value
-        greater than 0 per https://github.com/ambient-weather/api-docs/wiki/Device-Data-Specs
+    def last_rain(last_rain_timestamp: str, hourly_rain_in: float) -> datetime | None:
+        """
+        Calculate last rain time.
+
+        Calculates the last rain timestamp from the last time that houlry rain had a
+        value greater than 0 per
+        https://github.com/ambient-weather/api-docs/wiki/Device-Data-Specs.
 
         Args:
             last_rain_timestamp (str): string timestamp provided by the station
-            hourly_rain_in (float): last hourly rain value provided by the weather station
+            hourly_rain_in (float): last hourly rain value provided by the weather
+            station
 
         Returns:
-            any: timestamp if there is data to report; None if it's not raining
+            datetime | None: timestamp if there is data to report; None if it's not
+            raining
+
         """
         if hourly_rain_in > 0:
-            return AmbientSensorConversions.mysql_timestamp_to_datetime(lightning_time)
+            return AmbientSensorConversions.mysql_timestamp_to_datetime(
+                last_rain_timestamp
+            )
         return None
 
     @staticmethod
     def feels_like(tempf: float, wind_mph: float, rel_humid_percent: float) -> float:
-        """Calculates the feels-like temperature based on temperature, wind speed, and relative
-        humidity.
-        Formulas used come from weather.gov calculators
+        """
+        Calculate feels like temperature.
+
+        Calculates the feels-like temperature based on temperature, wind speed, and
+        relative humidity.
+        Formulas used come from weather.gov calculators.
 
         Args:
             tempf (float): temperature in Fahrenheit
@@ -143,15 +211,20 @@ class AmbientSensorCalculations:
 
         Returns:
             float: feel like temperature in Fahrenheit
+
         """
-        if tempf > 68:
+        if tempf > HEAT_INDEX_MIN_TEMP_F:
             return AmbientSensorCalculations.heat_index(tempf, rel_humid_percent)
         return AmbientSensorCalculations.wind_chill(tempf, wind_mph)
 
     @staticmethod
     def wind_chill(tempf: float, wind_mph: float) -> float:
-        """Calculates the wind chill. Below 50 F and 3+ mph wind calls for wind chill calc,
-        otherwise return the temperature passed.
+        """
+        Calculate wind chill.
+
+        Calculates the wind chill. Below WIND_CHILL_MAX_TEMP_F and
+        WIND_CHILL_MIN_WIND_SPEED_MPH wind calls for wind chill calc, otherwise return
+        the temperature passed.
 
         Args:
             tempf (float): temperature in Fahrenheit
@@ -159,8 +232,9 @@ class AmbientSensorCalculations:
 
         Returns:
             float: wind chill in Fahrenheit
+
         """
-        if tempf < 50 and wind_mph >= 3:
+        if tempf < WIND_CHILL_MAX_TEMP_F and wind_mph >= WIND_CHILL_MIN_WIND_SPEED_MPH:
             # calculate the wind chill
             return float(
                 round(
@@ -182,29 +256,35 @@ class AmbientSensorCalculations:
         lightning_current_count: int,
         lightning_data: dict[str, int],
     ) -> int:
-        """Calculates lighting strikes in the last hour based on lightning_data collected in the
-        last hour
+        """
+        Calculate lightning strikes in the last hour.
+
+        Calculates lighting strikes in the last hour based on lightning_data collected
+        in the last hour.
 
         Args:
             lightning_time (str): timestamp of the data coming in
             lightning_current_count (int): number of lightning strikes
-            lightning_data (dict[float, int]): dictionary of timestamps with strike counts
+            lightning_data (dict[float, int]): dictionary of timestamps with strike
+            counts
 
         Returns:
             int: number of lightning strikes that have happened in the last hour
+
         """
         lightning_datetime = AmbientSensorConversions.mysql_timestamp_to_datetime(
             lightning_time
         )
         lightning_data[str(lightning_datetime.timestamp())] = lightning_current_count
 
-        # find the time closest to an hour ago to get the count of lightning strikes from
+        # find the time closest to an hour ago to get the count of lightning strikes
+        # from
         lightning_data_times = list(lightning_data.keys())
         search_datetime = lightning_datetime - timedelta(hours=1)
         lightning_data_closest_times = {
             abs(
                 search_datetime.timestamp() - float(test_datetime)
-            ): datetime.fromtimestamp(float(test_datetime))
+            ): datetime.fromtimestamp(float(test_datetime), UTC)
             for test_datetime in lightning_data_times
         }
         lightning_data_closest_time = lightning_data_closest_times[
@@ -233,7 +313,7 @@ class AmbientSensorCalculations:
         # cleanup the old entries in the lightning_data dict
         for date in [
             timestamp
-            for timestamp in lightning_data.keys()
+            for timestamp in lightning_data
             if float(timestamp) < search_datetime.timestamp()
         ]:
             _LOGGER.debug("Removing old entry for %s", date)
@@ -243,8 +323,11 @@ class AmbientSensorCalculations:
 
     @staticmethod
     def heat_index(tempf: float, rel_humid_percent: float) -> float:
-        """Calculates the heat index. Above 68 F calls for heat index calc, otherwise return the
-        temperature passed.
+        """
+        Calculate heat index.
+
+        Calculates the heat index. Above HEAT_INDEX_MIN_TEMP_F calls for heat index
+        calc, otherwise return the temperature passed.
 
         Args:
             tempf (float): temperature in Fahrenheit
@@ -252,8 +335,9 @@ class AmbientSensorCalculations:
 
         Returns:
             float: heat index in Fahrenheit
+
         """
-        if tempf > 68:
+        if tempf > HEAT_INDEX_MIN_TEMP_F:
             # calculate the heat index
             rel_humid_dec = rel_humid_percent
             return float(
@@ -277,9 +361,12 @@ class AmbientSensorCalculations:
 
     @staticmethod
     def dew_point(tempf: float, rel_humid_percent: float) -> float:
-        """Calculates the dew point from the temperature in Fahrenheit and relative humidity using
-        the Arden Buck equation mentioned here:
-        https://ambientweather.com/faqs/question/view/id/1869/
+        """
+        Calculate dew point.
+
+        Calculates the dew point from the temperature in Fahrenheit and relative
+        humidity using the Arden Buck equation mentioned here:
+        https://ambientweather.com/faqs/question/view/id/1869/.
 
         Args:
             tempf (float): temperature in Fahrenheit
@@ -287,6 +374,7 @@ class AmbientSensorCalculations:
 
         Returns:
             float: dew point in Fahrenheit
+
         """
         tempc = (tempf - 32) * 5 / 9
         const_b = 18.678
@@ -303,13 +391,15 @@ class AmbientSensorCalculations:
 
     @staticmethod
     def degree_to_cardinal(direction_degree: float) -> str:
-        """Converts a direction in degrees to its cardinal equivalent
+        """
+        Converts a direction in degrees to its cardinal equivalent.
 
         Args:
             direction_degree (float): Direction in degrees
 
         Returns:
             str: Cardinal direction
+
         """
         direction = [
             "N",
@@ -334,57 +424,86 @@ class AmbientSensorCalculations:
 
 
 class AmbientSensorConversions:
-    """Class full of static methods for performing conversions from native units to HA units where
-    the raw unit is not supported by HA
+    """
+    Helper conversion class.
+
+    Class full of static methods for performing conversions from native units to HA
+    units where the raw unit is not supported by HA.
     """
 
     @staticmethod
-    def convert(entity_key: str, value: object) -> object:
-        """Calls the correct calculation function and returns the data for it
+    def convert(entity_key: str, value: object) -> datetime:
+        """
+        Calls the correct calculation function and returns the data for it.
 
         Args:
             entity_key (str): key for the entity to find in the station data
             value (object): data value to convert
 
         Returns:
-            any: converted value for the field
+            datetime: converted value for the field
+
         """
-        if entity_key == TYPE_LIGHTNING_TIME:
-            return AmbientSensorConversions.epoch_to_datetime(int(value))
-        if entity_key == TYPE_DATEUTC:
-            return AmbientSensorConversions.mysql_timestamp_to_datetime(str(value))
-        raise NotImplementedError(f"Conversion for {entity_key} is not implemented")
+        func_dict = {
+            TYPE_LIGHTNING_TIME: AmbientSensorConversions.epoch_to_datetime,
+            TYPE_DATEUTC: AmbientSensorConversions.mysql_timestamp_to_datetime,
+        }
+
+        func = func_dict.get(entity_key)
+        args = [value]
+        if func:
+            if all(arg is not None for arg in args):
+                return func(
+                    *[
+                        float(arg)
+                        if isinstance(arg, (int, float, str))
+                        and str(arg).replace(".", "", 1).isdigit()
+                        else arg
+                        for arg in args
+                    ]
+                )
+            _LOGGER.warning(
+                "Conversion for %s received None value, returning None", entity_key
+            )
+            return None
+
+        msg = f"Conversion for {entity_key} is not implemented"
+        raise NotImplementedError(msg)
 
     @staticmethod
     def epoch_to_datetime(epoch: int) -> datetime:
-        """Converts epoch time to a datetime object in UTC
+        """
+        Converts epoch time to a datetime object in UTC.
 
         Args:
             epoch (int): epoch time
 
         Returns:
             datetime: datetime object representing the epoch time in UTC
+
         """
-        return datetime.fromtimestamp(epoch, timezone.utc)
+        return datetime.fromtimestamp(epoch, UTC)
 
     @staticmethod
     def mysql_timestamp_to_datetime(mysql_timestamp: str) -> datetime:
-        """Converts a MySQL timestamp string into a datetime object in UTC
+        """
+        Converts a MySQL timestamp string into a datetime object in UTC.
 
         Args:
             mysql_timestamp (str): MySQL timestamp string
 
         Returns:
             datetime: datetime object representing the MySQL timestamp string in UTC
+
         """
         try:
             return datetime.strptime(mysql_timestamp, "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=timezone.utc
+                tzinfo=UTC
             )
         except ValueError as error:
-            _LOGGER.error(
+            _LOGGER.warning(
                 'Failed to convert timestamp "%s" to datetime: %s',
                 mysql_timestamp,
                 error,
             )
-            return datetime.fromtimestamp(0, timezone.utc)
+            return datetime.fromtimestamp(0, UTC)
