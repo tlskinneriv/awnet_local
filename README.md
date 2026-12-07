@@ -1,6 +1,5 @@
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-
-[![License][license-shield]](LICENSE)
+[![License](https://img.shields.io/github/license/tlskinneriv/awnet_local.svg?style=for-the-badge)](LICENSE)
 
 # Ambient Weather Station - Local
 
