@@ -14,5 +14,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/tlskinneriv/awnet_local/issues",
   "requirements": [],
-  "version": "1.2.1"
+  "version": "1.3.0"
 }
