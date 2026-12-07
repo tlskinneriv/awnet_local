@@ -19,13 +19,13 @@ and this project adheres to [Semantic Versioning].
 - Update the minimum Home Assistant version from 2023.1.0 to 2026.11.1
 - Overhaul calculated sensors and calculations
 - Update concentration units to the current Home Assistant enums
-  ([#66](https://github.com/tlskinneriv/awnet_local/issues/66))
+  ([#66](https://github.com/tlskinneriv/awnet_local/issues/66), thanks for the PR @ecarlson88)
 - Replace Voluptuous with Probatio in the config flow
 
 ### Fixed
 
 - Correct cloudy and partly cloudy weather condition thresholds
-  ([#68](https://github.com/tlskinneriv/awnet_local/issues/68), thanks @ecarlson88)
+  ([#68](https://github.com/tlskinneriv/awnet_local/issues/68))
 
 ### Housekeeping
 
