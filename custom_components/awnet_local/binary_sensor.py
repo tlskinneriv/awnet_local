@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import AmbientWeatherEntity
-from .const import ATTR_LAST_DATA, DOMAIN, ATTR_KNOWN_SENSORS
+from .const import ATTR_KNOWN_SENSORS, ATTR_LAST_DATA, DOMAIN
 from .const_binary_sensor import BINARY_SENSOR_DESCRIPTIONS
-from .helpers import AmbientBinarySensorDescription
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from .helpers import AmbientBinarySensorDescription
 
 
 async def async_setup_entry(

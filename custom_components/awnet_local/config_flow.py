@@ -1,45 +1,51 @@
-"""Configuration Flow
+"""
+Configuration Flow.
 
 Handle the UI-based configuration of the integration.
 
 The integration requires the following:
 - Name: a friendly name for the device
-- MAC: the MAC address of the device (take multiple formats supported by the format_mac method)
+- MAC: the MAC address of the device (take multiple formats supported by the format_mac
+  method)
 """
 
-from typing import Dict, Any
 import logging
 import re
-import voluptuous as vol
+from typing import TYPE_CHECKING, Any
 
+import probatio
 from homeassistant import config_entries
 from homeassistant.helpers.device_registry import format_mac
 
 from .const import (
-    DOMAIN,
     CONF_MAC,
-    CONF_NAME,
     CONF_MAC_REGEX_ERROR,
+    CONF_NAME,
+    DOMAIN,
     MAC_REGEX,
 )
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigFlowResult
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class AWNConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """AWNET Config Flow"""
+    """AWNET Config Flow."""
 
     VERSION = 1
 
     def __init__(self) -> None:
-        """Initialize the AWNet Local config flow"""
+        """Initialize the AWNet Local config flow."""
         self.config: dict[str, Any] = {}
-        self.retry_schema: dict[vol.Marker, Any] = {}
+        self.retry_schema: dict[probatio.Marker, Any] = {}
 
-    async def async_step_user(self, user_input=None):
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Handle user step."""
-
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
 
         if user_input is not None:
             _LOGGER.info(user_input)
@@ -66,12 +72,12 @@ class AWNConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
 
         data = {
-            vol.Required(CONF_NAME, default=self.config.get(CONF_NAME, "")): str,
-            vol.Required(CONF_MAC, default=self.config.get(CONF_MAC, "")): str,
+            probatio.Required(CONF_NAME, default=self.config.get(CONF_NAME, "")): str,
+            probatio.Required(CONF_MAC, default=self.config.get(CONF_MAC, "")): str,
         }
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(data),
+            data_schema=probatio.Schema(data),
             errors=errors,
         )

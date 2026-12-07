@@ -1,6 +1,9 @@
 {
   "domain": "awnet_local",
   "name": "Ambient Weather Station - Local",
+  "categories": [
+    "weather_alerts"
+  ],
   "codeowners": [
     "@tlskinneriv"
   ],

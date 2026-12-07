@@ -1,0 +1,75 @@
+{
+  "name": "ludeeus/integration_blueprint",
+  "image": "mcr.microsoft.com/devcontainers/base:debian",
+  "postCreateCommand": "scripts/setup",
+  "forwardPorts": [
+    8123
+  ],
+  "portsAttributes": {
+    "8123": {
+      "label": "Home Assistant",
+      "onAutoForward": "notify"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "charliermarsh.ruff",
+        "github.vscode-pull-request-github",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ryanluker.vscode-coverage-gutters",
+        "RLNT.keep-a-changelog",
+        "esbenp.prettier-vscode",
+        "streetsidesoftware.code-spell-checker"
+      ],
+      "settings": {
+        "files.eol": "\n",
+        "editor.tabSize": 4,
+        "editor.formatOnPaste": true,
+        "editor.formatOnSave": true,
+        "editor.formatOnType": false,
+        "files.trimTrailingWhitespace": true,
+        "python.analysis.typeCheckingMode": "basic",
+        "python.analysis.autoImportCompletions": true,
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff"
+        },
+        "python.defaultInterpreterPath": "/opt/uv-data/venv/bin/python",
+        "python.analysis.extraPaths": [
+          "/opt/uv-data/venv/lib/python3.14/site-packages"
+        ],
+        "python.terminal.activateEnvironment": true,
+        "python.testing.pytestEnabled": true,
+        "python-envs.globalSearchPaths": [
+          "/opt/uv-data"
+        ],
+        "python-envs.terminal.autoActivationType": "command"
+      }
+    }
+  },
+  "remoteUser": "vscode",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.14"
+    },
+    "ghcr.io/devcontainers-extra/features/apt-packages:1": {
+      "packages": "ffmpeg,libturbojpeg0,libpcap-dev"
+    }
+  },
+  "mounts": [
+    // Mount the `.venv` as a volume to avoid collision with the one from
+    // the host machine's workspace.
+    // See https://github.com/astral-sh/uv-docker-example/blob/main/run.sh#L11
+    "source=${devcontainerId}-uv-data,target=/opt/uv-data,type=volume",
+    "source=${devcontainerId}-ruff-data,target=${containerWorkspaceFolder}/.ruff_cache,type=volume",
+    "source=${devcontainerId}-pytest-data,target=${containerWorkspaceFolder}/.pytest_cache,type=volume"
+  ],
+  "remoteEnv": {
+    // Activate the virtual environment
+    "PATH": "/opt/uv-data/venv/bin:${containerEnv:PATH}",
+    "UV_CACHE_DIR": "/opt/uv-data/cache",
+    "UV_PROJECT_ENVIRONMENT": "/opt/uv-data/venv",
+    "GIT_EDITOR": "nano"
+  }
+}

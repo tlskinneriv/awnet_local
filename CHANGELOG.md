@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
+## [unreleased]
+
+### Added
+
+- A repair issue that warns when an incoming station `PASSKEY` or `MAC` is not in a supported format
+  [#60](https://github.com/tlskinneriv/awnet_local/issues/60)
+- Local brand icons for HACS
+- The `weather_alerts` category to the integration manifest
+
+### Changed
+
+- Update the minimum Home Assistant version from 2023.1.0 to 2026.11.1
+- Overhaul calculated sensors and calculations
+- Update concentration units to the current Home Assistant enums
+  ([#66](https://github.com/tlskinneriv/awnet_local/issues/66))
+- Replace Voluptuous with Probatio in the config flow
+
+### Fixed
+
+- Correct cloudy and partly cloudy weather condition thresholds
+  ([#68](https://github.com/tlskinneriv/awnet_local/issues/68), thanks @ecarlson88)
+
+### Housekeeping
+
+- Overhaul the development environment
+  - Migrate devcontainer config to base off what's in ludeeus/integration_blueprit
+  - Migrate from black to Ruff for formatting/linting
+  - Use volumes for busy devcontainer directories to handle more performant WSL backing
+- Update GitHub Actions validation workflows for the overhauled development environment
+- Integration tests for full coverage
+- Manual tests to run against a local Home Assistant instance
+
 ## [1.2.1] - 2025-01-09
 
 ### Fixed

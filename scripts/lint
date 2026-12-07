@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+
+set -e
+
+if [ ! -n "$VIRTUAL_ENV" ]; then
+  source ${UV_PROJECT_ENVIRONMENT-.venv}/bin/activate
+fi
+
+ruff format .
+ruff check . --fix

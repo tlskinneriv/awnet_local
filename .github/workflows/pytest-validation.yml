@@ -1,0 +1,31 @@
+name: Run Pytest
+
+on:
+  push:
+    branches:
+      - "master"
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install dependencies
+        run: |
+          uv venv
+          uv pip install --requirement requirements_common.txt
+          uv pip install --requirement requirements_dev.txt
+
+      - name: Run pytest
+        run: uv run pytest --cov=custom_components.awnet_local

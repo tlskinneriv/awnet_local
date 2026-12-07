@@ -3,26 +3,28 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from homeassistant.components.sensor import RestoreSensor
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import AmbientWeatherEntity
 from .const import (
-    ATTR_LAST_DATA,
     ATTR_KNOWN_SENSORS,
+    ATTR_LAST_DATA,
     DOMAIN,
 )
 from .const_sensor import (
     CALCULATED_SENSOR_TYPES,
-    SENSOR_DESCRIPTIONS,
     CONVERTED_SENSOR_TYPES,
     RESTORE_SENSOR_TYPES,
+    SENSOR_DESCRIPTIONS,
 )
-
 from .helpers_calc import AmbientSensorCalculations, AmbientSensorConversions
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +48,7 @@ class AmbientWeatherSensor(AmbientWeatherEntity, RestoreSensor):
     """Define an Ambient sensor."""
 
     async def async_added_to_hass(self) -> None:
+        """Set up Ambient PWS sensors based on a config entry."""
         await super().async_added_to_hass()
 
         if self.entity_description.key in RESTORE_SENSOR_TYPES:
@@ -69,8 +72,8 @@ class AmbientWeatherSensor(AmbientWeatherEntity, RestoreSensor):
             self._attr_available = True
 
         if self.entity_description.key in CALCULATED_SENSOR_TYPES:
-            # if we are a calculated sensor type, report available only if all our dependencies
-            # are available
+            # if we are a calculated sensor type, report available only if all our
+            # dependencies are available
             if all(
                 station_data.get(x) is not None
                 for x in CALCULATED_SENSOR_TYPES[self.entity_description.key]
@@ -79,10 +82,7 @@ class AmbientWeatherSensor(AmbientWeatherEntity, RestoreSensor):
                 value = AmbientSensorCalculations.calculate(
                     self.entity_description.key, self._ambient.station
                 )
-                if value is not None:
-                    raw = value
-                else:
-                    raw = self._attr_native_value
+                raw = value if value is not None else self._attr_native_value
             else:
                 raw = None
 

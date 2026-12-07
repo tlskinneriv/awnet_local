@@ -2,10 +2,22 @@
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.formatOnSave": true,
   "[python]": {
-    "editor.defaultFormatter": "ms-python.black-formatter"
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.rulers": [
+      88
+    ],
+    "rewrap.wrappingColumn": 88,
   },
-  "editor.rulers": [100],
+  "editor.rulers": [
+    100
+  ],
   "rewrap.autoWrap.enabled": true,
   "rewrap.wrappingColumn": 100,
-  "cSpell.words": ["awnet", "hass", "homeassistant"]
+  "cSpell.words": [
+    "awnet",
+    "hass",
+    "homeassistant"
+  ],
+  "files.insertFinalNewline": true,
+  "files.trimFinalNewlines": true,
 }

@@ -2,9 +2,31 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Run Home Assistant Core",
+      "label": "Run Home Assistant",
       "type": "shell",
-      "command": "cd /srv/homeassistant; source bin/activate; hass -c ./config",
+      "command": "scripts/develop",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Lint",
+      "type": "shell",
+      "command": "scripts/lint",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run tests",
+      "type": "shell",
+      "command": "scripts/test",
       "group": "test",
       "presentation": {
         "reveal": "always",

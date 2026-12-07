@@ -1,15 +1,15 @@
-"""The Ambient Weather Local integration"""
+"""The Ambient Weather Local integration."""
 
 import logging
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_NAME,
     Platform,
 )
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
@@ -20,27 +20,30 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.storage import Store
 
 from .const import (
-    ATTR_LAST_DATA,
-    ATTR_PASSKEY,
-    ATTR_MAC,
     ATTR_KNOWN_SENSORS,
-    ATTR_SENSOR_UPDATE_IN_PROGRESS,
+    ATTR_LAST_DATA,
+    ATTR_LIGHTNING_DATA,
+    ATTR_MAC,
+    ATTR_PASSKEY,
     ATTR_STATIONTYPE,
     CONF_MAC,
     CONF_NAME,
     DOMAIN,
+    ISSUE_INVALID_PASSKEY,
+    ISSUE_INVALID_PASSKEY_LEARN_MORE_URL,
     MAC_REGEX,
-    ATTR_LIGHTNING_DATA,
 )
-
 from .const_binary_sensor import (
     SUPPORTED_BINARY_SENSOR_TYPES,
 )
-
 from .const_sensor import (
-    SUPPORTED_SENSOR_TYPES,
     CALCULATED_SENSOR_TYPES,
+    SUPPORTED_SENSOR_TYPES,
 )
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.helpers.service import ServiceCall
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,32 +61,46 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = ambient
 
-    async def async_handle_update(call):
-        """Handle the service call"""
+    async def async_handle_update(call: ServiceCall) -> None:
+        """Handle the service call."""
         _LOGGER.debug("Called async_handle_update with %s", call)
         mac = None
         data = call.data
-        if ATTR_PASSKEY in data:
-            mac = format_mac(data[ATTR_PASSKEY])
-        elif ATTR_MAC in data:
-            mac = format_mac(data[ATTR_MAC])
-        if mac:
-            if not re.search(MAC_REGEX, mac):
-                _LOGGER.error(
-                    "MAC address not in correct format. Parsed MAC: %s. "
-                    "Expected formats: 000000000000, 00:00:00:00:00:00, 00-00-00-00-00-00 or "
-                    "0000.0000.0000",
-                    mac,
-                )
-                return
-        else:
-            _LOGGER.error("MAC address not found in data. Raw data: %s", data)
+
+        raw_mac = data.get(ATTR_MAC) or data.get(ATTR_PASSKEY)
+
+        if not isinstance(raw_mac, str):
+            _LOGGER.error("PASSKEY/MAC not found in data. Raw data: %s", data)
             return
+
+        if not re.fullmatch(MAC_REGEX, raw_mac):
+            _LOGGER.error(
+                "Incoming PASSKEY/MAC is not in a supported format. "
+                "Expected formats: 000000000000, 00:00:00:00:00:00, "
+                "00-00-00-00-00-00 or 0000.0000.0000. Raw MAC: %s. Raw data: %s",
+                raw_mac,
+                data,
+            )
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                ISSUE_INVALID_PASSKEY,
+                is_fixable=False,
+                is_persistent=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_INVALID_PASSKEY,
+                learn_more_url=ISSUE_INVALID_PASSKEY_LEARN_MORE_URL,
+            )
+            return
+
+        mac = format_mac(raw_mac)
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_INVALID_PASSKEY)
 
         real_entry = entry
         if mac != entry.unique_id:
             _LOGGER.debug(
-                "Data received for %s that is not this entry's MAC. Try to find the other entry.",
+                "Data received for %s that is not this entry's MAC. Try to find the "
+                "other entry.",
                 mac,
             )
             config_entries = hass.config_entries.async_entries(DOMAIN)
@@ -133,21 +150,20 @@ class AmbientStation:
         self.station.setdefault(ATTR_LAST_DATA, {})
         self.station.setdefault(ATTR_KNOWN_SENSORS, [])
         self.station.setdefault(ATTR_LIGHTNING_DATA, {})
-        self.station[ATTR_SENSOR_UPDATE_IN_PROGRESS] = False
         self.station[ATTR_STATIONTYPE] = ""
         self._old_storage_key = f"{STORAGE_KEY}_{self.station[ATTR_MAC]}"
-        self._storage_key = f"{STORAGE_KEY}_{self.station[ATTR_MAC].replace(':','')}"
+        self._storage_key = f"{STORAGE_KEY}_{self.station[ATTR_MAC].replace(':', '')}"
         self._old_store: Store = Store(hass, STORAGE_VERSION, self._old_storage_key)
         self._store: Store = Store(hass, STORAGE_VERSION, self._storage_key)
         self._update_event_handle = f"{DOMAIN}_data_update_{self.station[ATTR_MAC]}"
 
     @property
     def update_event_handle(self) -> str:
-        """Returns the update event handle for the instance"""
+        """Returns the update event handle for the instance."""
         return self._update_event_handle
 
     async def async_load(self) -> None:
-        """Load data for station from datastore"""
+        """Load data for station from datastore."""
         _LOGGER.info("Loading data for integration")
         if (data := await self._old_store.async_load()) is not None:
             _LOGGER.info("Data being migrated to new storage key: %s", data)
@@ -183,7 +199,7 @@ class AmbientStation:
                 self.station[ATTR_LIGHTNING_DATA] = {}
 
     async def async_unload(self) -> None:
-        """Remove all data for the station from the datastore"""
+        """Remove all data for the station from the datastore."""
         _LOGGER.info("Removing all stored data")
         await self._store.async_remove()
 
@@ -198,10 +214,7 @@ class AmbientStation:
             for key, value in data.items()
             if key in (SUPPORTED_SENSOR_TYPES + SUPPORTED_BINARY_SENSOR_TYPES)
         }
-        if (
-            extracted_data == self.station[ATTR_LAST_DATA]
-            and not self.station[ATTR_SENSOR_UPDATE_IN_PROGRESS]
-        ):
+        if extracted_data == self.station[ATTR_LAST_DATA]:
             _LOGGER.info("Data received is the same as last received, not updating")
             return
         self.station[ATTR_LAST_DATA] = extracted_data
@@ -268,7 +281,6 @@ class AmbientWeatherEntity(RestoreEntity):
 
     async def async_added_to_hass(self) -> None:
         """Register callbacks."""
-
         async_dispatcher_connect(
             self.hass,
             self._ambient.update_event_handle,
