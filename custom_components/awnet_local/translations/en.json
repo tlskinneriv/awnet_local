@@ -15,5 +15,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "invalid_passkey": {
+      "title": "Invalid station PASSKEY/MAC received",
+      "description": "A station sent a PASSKEY that is not a valid MAC address. Check the configuration of the software sending data to Ambient Weather Local. Use the MAC Address Override feature of the AWNET add-on if in use."
+    }
   }
 }

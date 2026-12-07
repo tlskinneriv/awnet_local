@@ -27,6 +27,10 @@ MAC_REGEX = r"^(?:[A-Fa-f0-9]{2}[-:]?){5}[A-Fa-f0-9]{2}$|^(?:[A-Fa-f0-9]{4}\.){2
 # Configuration error keys
 CONF_MAC_REGEX_ERROR = "station_mac_regex_error"
 
+# Repair issue IDs
+ISSUE_INVALID_PASSKEY = "invalid_passkey"
+ISSUE_INVALID_PASSKEY_LEARN_MORE_URL = "https://github.com/tlskinneriv/hassio-addons/blob/master/awnet/DOCS.md#add-on-options"
+
 # Heat index minimum temperature threshold
 HEAT_INDEX_MIN_TEMP_F = 68.0
 

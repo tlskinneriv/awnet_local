@@ -9,6 +9,7 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
@@ -28,6 +29,8 @@ from .const import (
     CONF_MAC,
     CONF_NAME,
     DOMAIN,
+    ISSUE_INVALID_PASSKEY,
+    ISSUE_INVALID_PASSKEY_LEARN_MORE_URL,
     MAC_REGEX,
 )
 from .const_binary_sensor import (
@@ -63,22 +66,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.debug("Called async_handle_update with %s", call)
         mac = None
         data = call.data
-        if ATTR_PASSKEY in data:
-            mac = format_mac(data[ATTR_PASSKEY])
-        elif ATTR_MAC in data:
-            mac = format_mac(data[ATTR_MAC])
-        if mac:
-            if not re.search(MAC_REGEX, mac):
-                _LOGGER.error(
-                    "MAC address not in correct format. Parsed MAC: %s. "
-                    "Expected formats: 000000000000, 00:00:00:00:00:00, "
-                    "00-00-00-00-00-00 or 0000.0000.0000",
-                    mac,
-                )
-                return
-        else:
-            _LOGGER.error("MAC address not found in data. Raw data: %s", data)
+
+        raw_mac = data.get(ATTR_MAC) or data.get(ATTR_PASSKEY)
+
+        if not isinstance(raw_mac, str):
+            _LOGGER.error("PASSKEY/MAC not found in data. Raw data: %s", data)
             return
+
+        if not re.fullmatch(MAC_REGEX, raw_mac):
+            _LOGGER.error(
+                "Incoming PASSKEY/MAC is not in a supported format. "
+                "Expected formats: 000000000000, 00:00:00:00:00:00, "
+                "00-00-00-00-00-00 or 0000.0000.0000. Raw MAC: %s. Raw data: %s",
+                raw_mac,
+                data,
+            )
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                ISSUE_INVALID_PASSKEY,
+                is_fixable=False,
+                is_persistent=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_INVALID_PASSKEY,
+                learn_more_url=ISSUE_INVALID_PASSKEY_LEARN_MORE_URL,
+            )
+            return
+
+        mac = format_mac(raw_mac)
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_INVALID_PASSKEY)
 
         real_entry = entry
         if mac != entry.unique_id:

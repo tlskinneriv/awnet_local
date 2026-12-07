@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 
 import pytest
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.storage import Store
 from pytest_homeassistant.common import MockConfigEntry
@@ -27,6 +28,7 @@ from custom_components.awnet_local.const import (
     CONF_MAC,
     CONF_NAME,
     DOMAIN,
+    ISSUE_INVALID_PASSKEY,
 )
 from custom_components.awnet_local.const_sensor import (
     TYPE_DATEUTC,
@@ -273,12 +275,23 @@ async def test_setup_entry_update_service_routes_and_validates(
 
     other_station.async_on_data.reset_mock()
     await hass.services.async_call(DOMAIN, "update", {"tempf": 72}, blocking=True)
-    assert "MAC address not found in data" in caplog.text
+    assert "PASSKEY/MAC not found in data" in caplog.text
+
+    for passkey in (None, 123):
+        await hass.services.async_call(
+            DOMAIN, "update", {ATTR_PASSKEY: passkey, "tempf": 72}, blocking=True
+        )
+        assert "PASSKEY/MAC not found in data" in caplog.text
+        assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_INVALID_PASSKEY) is None
 
     await hass.services.async_call(
-        DOMAIN, "update", {ATTR_MAC: "not-a-mac", "tempf": 72}, blocking=True
+        DOMAIN, "update", {ATTR_PASSKEY: "not-a-mac", "tempf": 72}, blocking=True
     )
-    assert "MAC address not in correct format" in caplog.text
+    assert "Incoming PASSKEY/MAC is not in a supported format" in caplog.text
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_INVALID_PASSKEY)
+    assert issue is not None
+    assert issue.is_persistent
+    assert not issue.is_fixable
 
     await hass.services.async_call(
         DOMAIN,
@@ -287,6 +300,7 @@ async def test_setup_entry_update_service_routes_and_validates(
         blocking=True,
     )
     assert "does not belong to any config entries" in caplog.text
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_INVALID_PASSKEY) is None
 
     other_station.async_on_data.assert_not_awaited()
 
