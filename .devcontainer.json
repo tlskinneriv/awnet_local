@@ -69,6 +69,7 @@
     // Activate the virtual environment
     "PATH": "/opt/uv-data/venv/bin:${containerEnv:PATH}",
     "UV_CACHE_DIR": "/opt/uv-data/cache",
-    "UV_PROJECT_ENVIRONMENT": "/opt/uv-data/venv"
+    "UV_PROJECT_ENVIRONMENT": "/opt/uv-data/venv",
+    "GIT_EDITOR": "nano"
   }
 }
