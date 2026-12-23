@@ -195,3 +195,17 @@ def test_weather_sets_none_for_missing_calculation_dependencies(
     )
 
     assert entity.native_apparent_temperature is None
+
+
+def test_weather_handles_missing_date(
+    ambient_factory: Callable,
+) -> None:
+    """Use the current time when the station omits date data."""
+    readings = weather_data()
+    readings.pop(TYPE_DATEUTC)
+    entity = make_weather(ambient_factory, readings)
+
+    entity.update_from_latest_data()
+
+    assert entity.condition == ATTR_CONDITION_SUNNY
+    assert entity.available

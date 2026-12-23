@@ -26,6 +26,7 @@ from .const import (
 )
 
 if TYPE_CHECKING:
+    from homeassistant.components.hassio.discovery import HassioServiceInfo
     from homeassistant.config_entries import ConfigFlowResult
 
 _LOGGER = logging.getLogger(__name__)
@@ -81,3 +82,18 @@ class AWNConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=probatio.Schema(data),
             errors=errors,
         )
+
+    async def async_step_hassio(
+        self, discovery_info: HassioServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle discovery from an app."""
+        unique_id = format_mac(discovery_info.config[CONF_MAC])
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured()
+        self.config = discovery_info.config
+
+        self.context["title_placeholders"] = {
+            "name": self.config.get(CONF_NAME, discovery_info.name)
+        }
+
+        return await self.async_step_user()
