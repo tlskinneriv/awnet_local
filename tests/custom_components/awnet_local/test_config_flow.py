@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING
 
+from homeassistant.components.hassio.discovery import HassioServiceInfo
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -76,6 +77,38 @@ async def test_config_flow_aborts_for_existing_mac(hass: HomeAssistant) -> None:
 
     assert result.get("type") is FlowResultType.ABORT
     assert result.get("reason") == "already_configured"
+
+
+async def test_config_flow_hassio_discovery(hass: HomeAssistant) -> None:
+    """Create a station from Supervisor app discovery."""
+    discovery_info = HassioServiceInfo(
+        config={CONF_NAME: TEST_NAME, CONF_MAC: TEST_MAC},
+        name="Ambient Weather",
+        slug="ambient_weather",
+        uuid="test-addon-uuid",
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "hassio"},
+        data=discovery_info,
+    )
+    await hass.async_block_till_done()
+
+    assert result.get("type") is FlowResultType.FORM
+    assert result.get("step_id") == "user"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_NAME: TEST_NAME, CONF_MAC: TEST_MAC},
+    )
+
+    assert result.get("type") is FlowResultType.CREATE_ENTRY
+    assert result.get("title") == TEST_CONFIG_TITLE
+    assert result.get("data") == {
+        CONF_NAME: TEST_NAME,
+        CONF_MAC: TEST_MAC,
+    }
 
 
 async def test_setup_entry(hass: HomeAssistant) -> None:

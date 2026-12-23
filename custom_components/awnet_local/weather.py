@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.components.weather import (
@@ -160,7 +160,10 @@ class AmbientWeatherWeather(AmbientWeatherEntity, WeatherEntity):
             TYPE_LIGHTNING_TIME, station_data.get(TYPE_LIGHTNING_TIME, 0)
         )
         now = AmbientSensorConversions.convert(
-            TYPE_DATEUTC, station_data.get(TYPE_DATEUTC)
+            TYPE_DATEUTC,
+            station_data.get(
+                TYPE_DATEUTC, datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
+            ),
         )
         _LOGGER.debug("last_lightning: %s", last_lightning)
         _LOGGER.debug("now: %s", now)

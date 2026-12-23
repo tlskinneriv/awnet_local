@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
+## [1.4.0] - 2026-12-23
+
+### Added
+
+- Support for discovery from HA app/add-on via Supervisor
+
+### Changed
+
+- Register service before loading config entries to ensure that it is available for any number of
+  config entries.
+
+### Fixed
+
+- Fixed issue where weather entity would cause an error during calculation when the date was not
+  sent from the station.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added
@@ -291,7 +307,8 @@ and this project adheres to [Semantic Versioning].
 
 <!-- Versions -->
 
-[unreleased]: https://github.com/tlskinneriv/awnet_local/compare/v1.3.0...HEAD
+[unreleased]: https://github.com/tlskinneriv/awnet_local/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/tlskinneriv/awnet_local/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/tlskinneriv/awnet_local/compare/v1.2.1...v1.3.0
 [0.4.0]: https://github.com/tlskinneriv/awnet_local/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tlskinneriv/awnet_local/compare/v0.2.2...v0.3.0

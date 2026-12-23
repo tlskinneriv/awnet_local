@@ -15,6 +15,7 @@ from custom_components.awnet_local import (
     STORAGE_VERSION,
     AmbientStation,
     AmbientWeatherEntity,
+    async_setup,
     async_setup_entry,
     async_unload_entry,
 )
@@ -237,6 +238,8 @@ async def test_setup_entry_update_service_routes_and_validates(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Route updates by MAC/passkey and ignore invalid or unknown stations."""
+    assert await async_setup(hass, {})
+
     entry = make_entry(unique_id=None)
     entry.add_to_hass(hass)
     first_station = Mock(station={"current": True})
@@ -257,49 +260,70 @@ async def test_setup_entry_update_service_routes_and_validates(
         await async_setup_entry(hass, entry)
 
     hass.data[DOMAIN][other_entry.entry_id] = other_station
-    await hass.services.async_call(
+    response = await hass.services.async_call(
         DOMAIN, "update", {ATTR_MAC: TEST_MAC, "tempf": 70}, blocking=True
     )
+    assert response is None
     first_station.async_on_data.assert_awaited_once_with(
         TEST_MAC, {ATTR_MAC: TEST_MAC, "tempf": 70}
     )
 
     first_station.async_on_data.reset_mock()
-    await hass.services.async_call(
+    response = await hass.services.async_call(
         DOMAIN, "update", {ATTR_PASSKEY: "aabbccddeeff", "tempf": 71}, blocking=True
     )
+    assert response is None
     other_station.async_on_data.assert_awaited_once_with(
         "aa:bb:cc:dd:ee:ff",
         {ATTR_PASSKEY: "aabbccddeeff", "tempf": 71},
     )
 
     other_station.async_on_data.reset_mock()
-    await hass.services.async_call(DOMAIN, "update", {"tempf": 72}, blocking=True)
+    response = await hass.services.async_call(
+        DOMAIN, "update", {"tempf": 72}, blocking=True
+    )
+    assert response is None
     assert "PASSKEY/MAC not found in data" in caplog.text
 
     for passkey in (None, 123):
-        await hass.services.async_call(
+        response = await hass.services.async_call(
             DOMAIN, "update", {ATTR_PASSKEY: passkey, "tempf": 72}, blocking=True
         )
+        assert response is None
         assert "PASSKEY/MAC not found in data" in caplog.text
         assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_INVALID_PASSKEY) is None
 
-    await hass.services.async_call(
+    response = await hass.services.async_call(
         DOMAIN, "update", {ATTR_PASSKEY: "not-a-mac", "tempf": 72}, blocking=True
     )
+    assert response is None
     assert "Incoming PASSKEY/MAC is not in a supported format" in caplog.text
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_INVALID_PASSKEY)
     assert issue is not None
     assert issue.is_persistent
     assert not issue.is_fixable
 
-    await hass.services.async_call(
+    response = await hass.services.async_call(
         DOMAIN,
         "update",
-        {ATTR_MAC: "11:22:33:44:55:66", "tempf": 72},
+        {ATTR_PASSKEY: "11:22:33:44:55:66", "tempf": 72},
         blocking=True,
+        return_response=False,
+    )
+    assert response is None
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        "update",
+        {ATTR_PASSKEY: "11:22:33:44:55:66", "tempf": 72},
+        blocking=True,
+        return_response=True,
     )
     assert "does not belong to any config entries" in caplog.text
+    assert response == {
+        "discovery_needed": True,
+        "discovery_mac": "11:22:33:44:55:66",
+    }
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_INVALID_PASSKEY) is None
 
     other_station.async_on_data.assert_not_awaited()

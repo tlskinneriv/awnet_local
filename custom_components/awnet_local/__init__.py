@@ -8,7 +8,12 @@ from homeassistant.const import (
     ATTR_NAME,
     Platform,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.dispatcher import (
@@ -42,7 +47,7 @@ from .const_sensor import (
 )
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.config_entries import ConfigEntry, ConfigType
     from homeassistant.helpers.service import ServiceCall
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,16 +57,10 @@ STORAGE_KEY = DOMAIN + "_data"
 STORAGE_VERSION = 1
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Setup the integration based on configuration data. Register the service."""
-    if not entry.unique_id:
-        hass.config_entries.async_update_entry(entry, unique_id=entry.data[CONF_MAC])
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Setup the service for the integration before any config entries."""
 
-    ambient = AmbientStation(hass, entry)
-
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = ambient
-
-    async def async_handle_update(call: ServiceCall) -> None:
+    async def async_handle_update(call: ServiceCall) -> ServiceResponse:
         """Handle the service call."""
         _LOGGER.debug("Called async_handle_update with %s", call)
         mac = None
@@ -71,7 +70,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         if not isinstance(raw_mac, str):
             _LOGGER.error("PASSKEY/MAC not found in data. Raw data: %s", data)
-            return
+            return {} if call.return_response else None
 
         if not re.fullmatch(MAC_REGEX, raw_mac):
             _LOGGER.error(
@@ -91,40 +90,55 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 translation_key=ISSUE_INVALID_PASSKEY,
                 learn_more_url=ISSUE_INVALID_PASSKEY_LEARN_MORE_URL,
             )
-            return
+            return {} if call.return_response else None
 
         mac = format_mac(raw_mac)
         ir.async_delete_issue(hass, DOMAIN, ISSUE_INVALID_PASSKEY)
 
-        real_entry = entry
-        if mac != entry.unique_id:
-            _LOGGER.debug(
-                "Data received for %s that is not this entry's MAC. Try to find the "
-                "other entry.",
-                mac,
+        config_entries = hass.config_entries.async_entries(DOMAIN)
+        config_entry_for_mac = [x for x in config_entries if x.unique_id == mac]
+        if len(config_entry_for_mac) == 0:
+            _LOGGER.warning(
+                "Data received for %s does not belong to any config entries", mac
             )
-            config_entries = hass.config_entries.async_entries(DOMAIN)
-            config_entry_for_mac = [x for x in config_entries if x.unique_id == mac]
-            if len(config_entry_for_mac) == 0:
-                _LOGGER.warning(
-                    "Data received for %s does not belong to any config entries", mac
-                )
-                return
-            _LOGGER.debug("Found real entry for %s", mac)
-            real_entry = config_entry_for_mac[0]
+            return {
+                "discovery_needed": True,
+                "discovery_mac": mac,
+            }
+        _LOGGER.debug("Found real entry for %s", mac)
+        entry = config_entry_for_mac[0]
 
         _LOGGER.info(
             "Last data: %s",
-            hass.data[DOMAIN][real_entry.entry_id].station,
+            hass.data[DOMAIN][entry.entry_id].station,
         )
-        await hass.data[DOMAIN][real_entry.entry_id].async_on_data(mac, call.data)
 
-    hass.services.async_register(DOMAIN, "update", async_handle_update)
+        await hass.data[DOMAIN][entry.entry_id].async_on_data(mac, call.data)
+        return {} if call.return_response else None
 
+    hass.services.async_register(
+        DOMAIN,
+        "update",
+        async_handle_update,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
+    """Set up the integration component."""
+    async_setup_services(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Setup the integration based on configuration data. Register the service."""
+    if not entry.unique_id:
+        hass.config_entries.async_update_entry(entry, unique_id=entry.data[CONF_MAC])
+
+    ambient = AmbientStation(hass, entry)
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = ambient
     await ambient.async_load()
-
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
     return True
 
 
